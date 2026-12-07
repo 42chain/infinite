@@ -1,6 +1,26 @@
 # CHANGELOG
 
-## UNRELEASED
+## v0.7.5-1 (unreleased)
+
+### DEPENDENCIES
+
+- Cosmos SDK v0.54.5 and CometBFT v0.39.4, for their security fixes (the SDK
+  retracts v0.54.0 to v0.54.4). Go 1.26.6.
+
+### FEATURES
+
+- `infinited`, the node of the 42 Chain networks: its own binary, home
+  directory (`~/.infinited`) and `infinite` address prefix, with the
+  parameters of mainnet, testnet and devnet. `init --chain-id` writes a node
+  ready for the chosen network.
+- Network upgrades, each in its own package under `evmd/upgrades/`, tested on
+  a four-validator devnet and on a copy of the live networks' state.
+- The v0.7.5-1 network upgrade moves the networks from v0.3.1 and removes the
+  unused hyperlane, warp and infinitebank modules.
+- `make build-infinited`, `make install-infinited` and `make start-devnet-node`
+  build, install and run a local devnet node.
+
+## v0.7.5
 
 ### DEPENDENCIES
 

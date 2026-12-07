@@ -1,0 +1,20 @@
+{
+  "params": {
+    "block": {
+      "max_bytes": "22020096",
+      "max_gas": "10000000"
+    },
+    "evidence": {
+      "max_age_num_blocks": "100000",
+      "max_age_duration": "48h0m0s",
+      "max_bytes": "1048576"
+    },
+    "validator": {
+      "pub_key_types": [
+        "ed25519"
+      ]
+    },
+    "version": {},
+    "abci": {}
+  }
+}

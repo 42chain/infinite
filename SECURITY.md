@@ -1,64 +1,83 @@
-# Coordinated Vulnerability Disclosure Policy
+# Security Policy
 
-The Cosmos ecosystem believes that strong security is a blend of highly
-technical security researchers who care about security and the forward
-progression of the ecosystem and the attentiveness and openness of Cosmos core
-contributors to help continually secure our operations.
+Infinite Drive runs live networks that hold value. If you find a vulnerability,
+report it privately, so that it can be fixed and deployed to the networks
+before it is made public.
 
-> **IMPORTANT**: *DO NOT* open public issues on this repository for security
-> vulnerabilities.
+> **Do not open public issues, pull requests or discussions about security
+> vulnerabilities.**
 
-## Scope
+## Supported versions
 
-| Scope                 |
-|-----------------------|
-| last release (tagged) |
-| main branch           |
+| Version | Supported |
+|---|---|
+| Latest release (tag) | Yes |
+| `main` branch | Yes |
+| Older releases | No |
 
-The latest **release tag** of this repository is supported for security updates
-as well as the **main** branch. Security vulnerabilities should be reported if
-the vulnerability can be reproduced on either one of those.
+Report a vulnerability that can be reproduced on the latest release or on
+`main`.
 
-## Reporting a Vulnerability
+## Reporting a vulnerability
 
-| Reporting methods                                             | Bounty eligible |
-|---------------------------------------------------------------|-----------------|
-| [HackerOne program][h1]                                       |       no        |
-| [security@cosmoslabs.io](mailto:security@cosmoslabs.io)       |       no        |
+Use either channel:
 
-Issues identified in this repository may be eligible for a [bug bounty][h1]. For your report to be bounty
-eligible it must be reported exclusively through the [HackerOne Bug Bounty][h1].
+- **GitHub:** [report a vulnerability privately](https://github.com/42chain/infinite/security/advisories/new)
+  in this repository. Only the maintainers can see the report, and the fix can
+  be prepared with you in a private fork.
+- **Email:** [security@42chain.org](mailto:security@42chain.org).
 
-If you do not wish to be eligible for a bounty or do not want to use the HackerOne platform to report an
-issue, please send your report via email to [security@cosmoslabs.io](mailto:security@cosmoslabs.io) with
-reproduction steps and details of the issue.
+Include:
 
-### Guidelines
+- The affected version or commit, and the component (module, precompile,
+  JSON-RPC, consensus, upgrade).
+- Steps to reproduce it, ideally a proof of concept on a local node or devnet.
+- Its impact: what an attacker can do, and under which conditions.
 
-We require that all researchers:
+### Vulnerabilities in upstream code
 
-* Abide by this policy to disclose vulnerabilities, and avoid posting
-  vulnerability information in public places, including GitHub, Discord,
-  Telegram, and Twitter.
-* Make every effort to avoid privacy violations, degradation of user experience,
-  disruption to production systems (including but not limited to the Cosmos
-  Hub), and destruction of data.
-* Keep any information about vulnerabilities that you’ve discovered confidential
-  between yourself and the Cosmos engineering team until the issue has been
-  resolved and disclosed.
-* Avoid posting personally identifiable information, privately or publicly.
+Most of this repository is [Cosmos EVM](https://github.com/cosmos/evm), and the
+chain also runs Cosmos SDK and CometBFT. You can report a vulnerability in that
+code to us: we coordinate the fix with the upstream project. You may also report
+it to the upstream project directly, following its own security policy.
 
-If you follow these guidelines when reporting an issue to us, we commit to:
+## Disclosure process
 
-* Not pursue or support any legal action related to your research on this
-  vulnerability
-* Work with you to understand, resolve and ultimately disclose the issue in a
-  timely fashion
+1. We acknowledge your report within **3 business days**.
+2. We assess it, keep you informed, and prepare the fix.
+3. When the fix requires a network upgrade, the validators are notified
+   privately first, so that the networks are upgraded before details are
+   published.
+4. Once the fix is deployed, we publish a security advisory in this repository.
+   Disclosure happens within **90 days** of the report, unless we agree with you
+   on a different date.
 
-### More information
+We credit reporters in the advisory, unless they prefer to remain anonymous.
 
-* See [EXAMPLES.md] for some of the examples that we are interested in for the
-  bug bounty program.
+## Rewards
 
-[h1]: https://hackerone.com/cosmos
-[EXAMPLES.md]: https://github.com/cosmos/security/blob/main/resources/CLASSIFICATION_MATRIX.md#real-world-examples
+A bug bounty is contemplated and is being voted on by the networks' governance.
+Rewards and how they are assigned will be decided by governance, and this
+section will be updated once they are defined.
+
+## Guidelines for researchers
+
+- Test only on a local node or a local devnet. Do not test against the live
+  networks, their nodes or other people's funds.
+- Do not go beyond what is needed to show the vulnerability: do not access,
+  modify or destroy data that is not yours.
+- Avoid degrading the networks or the experience of their users.
+- Keep the vulnerability confidential until it is disclosed.
+
+Following the industry's standard practice for coordinated disclosure (often
+called *safe harbor*), research done in good faith under this policy is
+welcome: the maintainers will not pursue or support legal action related to it,
+and will work with you to understand, fix and disclose the issue.
+
+## Out of scope
+
+- Websites and documentation.
+- RPC endpoints, nodes and services run by third parties.
+- Issues that are already public or already reported.
+- Denial of service by sheer volume of requests or transactions.
+- Social engineering and physical attacks.

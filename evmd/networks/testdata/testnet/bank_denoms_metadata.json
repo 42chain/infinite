@@ -1,0 +1,66 @@
+{
+  "metadatas": [
+    {
+      "description": "Cosmos coin token representation of 0xdacD1C99ffe47E63fc6C1a41C7306e559Eb3A6fa",
+      "denom_units": [
+        {
+          "denom": "erc20:0xdacD1C99ffe47E63fc6C1a41C7306e559Eb3A6fa"
+        },
+        {
+          "denom": "TESTTOAST",
+          "exponent": 18
+        }
+      ],
+      "base": "erc20:0xdacD1C99ffe47E63fc6C1a41C7306e559Eb3A6fa",
+      "display": "TESTTOAST",
+      "name": "erc20:0xdacD1C99ffe47E63fc6C1a41C7306e559Eb3A6fa",
+      "symbol": "TESTTOAST"
+    },
+    {
+      "description": "IBC token from transfer/channel-0/aqom",
+      "denom_units": [
+        {
+          "denom": "aqom"
+        }
+      ],
+      "base": "ibc/080451C4849463D9C7410049AC8242C656BBEF3C26A6B701A46386540487AE7A",
+      "display": "transfer/channel-0/aqom",
+      "name": "transfer/channel-0/aqom IBC token",
+      "symbol": "AQOM"
+    },
+    {
+      "description": "IBC token from transfer/channel-1/aqom",
+      "denom_units": [
+        {
+          "denom": "aqom"
+        }
+      ],
+      "base": "ibc/F1005BC54D73C84837BE671A8E609D3F232F58748A0EA885BF679DE73A24D921",
+      "display": "transfer/channel-1/aqom",
+      "name": "transfer/channel-1/aqom IBC token",
+      "symbol": "AQOM"
+    },
+    {
+      "description": "TestImprobability Token — Project 42 Testnet: Sovereign, Perpetual, DAO-Governed",
+      "denom_units": [
+        {
+          "denom": "tdrop"
+        },
+        {
+          "denom": "TestImprobability",
+          "exponent": 18,
+          "aliases": [
+            "improbability"
+          ]
+        }
+      ],
+      "base": "tdrop",
+      "display": "TestImprobability",
+      "name": "TestImprobability",
+      "symbol": "TEST42"
+    }
+  ],
+  "pagination": {
+    "total": "4"
+  }
+}

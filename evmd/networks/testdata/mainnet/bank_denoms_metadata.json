@@ -1,0 +1,26 @@
+{
+  "metadatas": [
+    {
+      "description": "Improbability Token (42) — Fuel for the Infinite Improbability Drive. Each cup is the tea that runs the drive. The drive runs on tea. Properly prepared.",
+      "denom_units": [
+        {
+          "denom": "drop"
+        },
+        {
+          "denom": "Improbability",
+          "exponent": 18,
+          "aliases": [
+            "improbability"
+          ]
+        }
+      ],
+      "base": "drop",
+      "display": "Improbability",
+      "name": "Improbability",
+      "symbol": "42"
+    }
+  ],
+  "pagination": {
+    "total": "1"
+  }
+}

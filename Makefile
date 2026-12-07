@@ -119,6 +119,24 @@ $(BUILDDIR)/:
 .PHONY: all build build-linux install
 all: build
 
+# infinited, this chain's node: upstream's build and install of evmd, with the
+# binary's package and name, and the CometBFT version of the evmd module. Same
+# options (COSMOS_BUILD_OPTIONS, BUILDDIR, GOOS).
+INFINITED = EXAMPLE_BINARY=infinited EVMD_MAIN_PKG=./cmd/infinited \
+            TMVERSION=$(shell cd $(EVMD_DIR) && go list -m github.com/cometbft/cometbft | sed 's:.* ::') \
+            LDFLAGS="-X github.com/cosmos/cosmos-sdk/version.Name=infinite"
+
+.PHONY: build-infinited install-infinited
+build-infinited:
+	@$(MAKE) --no-print-directory build $(INFINITED)
+install-infinited:
+	@$(MAKE) --no-print-directory install $(INFINITED)
+
+# A local devnet node with a funded development account (scripts/devnet).
+.PHONY: start-devnet-node
+start-devnet-node:
+	@scripts/devnet/start-node.sh
+
 ###############################################################################
 ###                          Tools & Dependencies                           ###
 ###############################################################################

@@ -1,0 +1,11 @@
+{
+  "params": {
+    "mint_denom": "drop",
+    "inflation_rate_change": "0.002000000000000000",
+    "inflation_max": "0.005000000000000000",
+    "inflation_min": "0.001000000000000000",
+    "goal_bonded": "0.670000000000000000",
+    "blocks_per_year": "6311520",
+    "max_supply": "0"
+  }
+}
