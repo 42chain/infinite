@@ -1,6 +1,6 @@
 # CHANGELOG
 
-## v0.7.5-1 (unreleased)
+## v0.7.5-1 - 2026-12-07
 
 ### DEPENDENCIES
 
