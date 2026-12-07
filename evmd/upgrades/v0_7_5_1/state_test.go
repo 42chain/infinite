@@ -13,7 +13,10 @@ import (
 
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	"github.com/cosmos/cosmos-sdk/types/module"
+	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
 	vestingtypes "github.com/cosmos/cosmos-sdk/x/auth/vesting/types"
+	govtypes "github.com/cosmos/cosmos-sdk/x/gov/types"
+	protocolpooltypes "github.com/cosmos/cosmos-sdk/x/protocolpool/types"
 )
 
 // TestNetworkUpgradeOnState applies the upgrade to the real state of mainnet or
@@ -24,6 +27,7 @@ func TestNetworkUpgradeOnState(t *testing.T) {
 		removedModules,
 		everyModuleAtItsConsensusVersion,
 		genesisVestingAllocationLocked,
+		communityPoolInProtocolPool,
 	)
 }
 
@@ -93,6 +97,45 @@ var genesisVestingAllocationLocked = upgradetest.Check{
 			}
 			require.Equal(t, spendable, f.App.BankKeeper.SpendableCoins(ctx, addr), "only funds above the allocation are spendable")
 			t.Logf("locked %s, spendable %s", locked.OriginalVesting, spendable)
+		}
+	},
+}
+
+var communityPoolInProtocolPool = upgradetest.Check{
+	Name: "community pool moved to x/protocolpool",
+	Before: func(t *testing.T, f *upgradetest.Fork) func(*testing.T, *upgradetest.Fork) {
+		denoms := map[string]string{"infinite_421018-1": "drop", "infinite_421018001-1": "tdrop"}
+		denom, ok := denoms[f.ChainID]
+		if !ok {
+			t.Skipf("no expected denom for %s", f.ChainID)
+		}
+		stores, err := f.Stores()
+		require.NoError(t, err)
+		require.NotContains(t, stores, protocolpooltypes.StoreKey)
+		ctx := f.Context()
+		feePool, err := f.App.DistrKeeper.FeePool.Get(ctx)
+		require.NoError(t, err)
+		poolBefore := feePool.CommunityPool.AmountOf(denom).TruncateInt()
+		t.Logf("x/distribution community pool before: %s", feePool.CommunityPool)
+
+		return func(t *testing.T, f *upgradetest.Fork) {
+			ctx := f.Context()
+			params, err := f.App.ProtocolPoolKeeper.Params.Get(ctx)
+			require.NoError(t, err)
+			require.Equal(t, []string{denom}, params.EnabledDistributionDenoms, "the escrow moves the network's denom")
+
+			require.Equal(t, authtypes.NewModuleAddress(govtypes.ModuleName).String(), f.App.ProtocolPoolKeeper.GetAuthority(), "only governance can spend")
+
+			feePool, err := f.App.DistrKeeper.FeePool.Get(ctx)
+			require.NoError(t, err)
+			require.True(t, feePool.CommunityPool.AmountOf(denom).LT(math.LegacyOneDec()), "x/distribution keeps less than one unit: %s", feePool.CommunityPool)
+
+			escrow := f.App.BankKeeper.GetBalance(ctx, f.App.AccountKeeper.GetModuleAddress(protocolpooltypes.ProtocolPoolEscrowAccount), denom)
+			require.True(t, escrow.IsZero(), "nothing stays in the escrow: %s", escrow)
+
+			pool := f.App.BankKeeper.GetBalance(ctx, f.App.AccountKeeper.GetModuleAddress(protocolpooltypes.ModuleName), denom)
+			require.True(t, pool.Amount.GTE(poolBefore), "x/protocolpool holds at least the previous pool: %s < %s", pool.Amount, poolBefore)
+			t.Logf("x/protocolpool community pool after 3 blocks: %s (before %s%s)", pool, poolBefore, denom)
 		}
 	},
 }

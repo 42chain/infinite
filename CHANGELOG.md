@@ -7,6 +7,13 @@
 - Cosmos SDK v0.54.5 and CometBFT v0.39.4, for their security fixes (the SDK
   retracts v0.54.0 to v0.54.4). Go 1.26.6.
 
+### API-BREAKING
+
+- The community pool is no longer in x/distribution: its community pool
+  messages and query are disabled, and the `fundCommunityPool` and
+  `communityPool` methods of the distribution precompile revert. Use the
+  x/protocolpool `FundCommunityPool` message and `CommunityPool` query.
+
 ### FEATURES
 
 - `infinited`, the node of the 42 Chain networks: its own binary, home
@@ -23,6 +30,10 @@
   tokens, is permanently locked: it can never be transferred, while the
   account can still delegate, undelegate and vote. Funds above it, such as
   staking rewards, stay spendable.
+- The community pool moves to x/protocolpool: its own module account, funded
+  every block by the community tax and by anyone through `FundCommunityPool`.
+  Only governance can spend it, directly or through continuous funds that
+  stream a percentage of what reaches the pool to a recipient.
 
 ## v0.7.5
 

@@ -17,6 +17,7 @@ import (
 	distrtypes "github.com/cosmos/cosmos-sdk/x/distribution/types"
 	govv1 "github.com/cosmos/cosmos-sdk/x/gov/types/v1"
 	minttypes "github.com/cosmos/cosmos-sdk/x/mint/types"
+	protocolpooltypes "github.com/cosmos/cosmos-sdk/x/protocolpool/types"
 	slashingtypes "github.com/cosmos/cosmos-sdk/x/slashing/types"
 	stakingtypes "github.com/cosmos/cosmos-sdk/x/staking/types"
 )
@@ -53,6 +54,7 @@ type GenesisParams struct {
 	Mint          minttypes.Params
 	MintInflation sdkmath.LegacyDec
 	Distribution  distrtypes.Params
+	ProtocolPool  protocolpooltypes.Params
 	Slashing      slashingtypes.Params
 	Gov           govv1.Params
 	FeeMarket     feemarkettypes.Params
@@ -178,6 +180,12 @@ func liveNetworkGenesis(denom string) GenesisParams {
 			BaseProposerReward:  dec("0.01"),
 			BonusProposerReward: dec("0.04"),
 			WithdrawAddrEnabled: true,
+		},
+		// The community pool lives in x/protocolpool; it streams and keeps the
+		// native denom.
+		ProtocolPool: protocolpooltypes.Params{
+			EnabledDistributionDenoms: []string{denom},
+			DistributionFrequency:     1,
 		},
 		Slashing: slashingtypes.Params{
 			SignedBlocksWindow:      10000,

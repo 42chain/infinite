@@ -55,7 +55,7 @@ the `evmd` module, tested from its directory:
 
 ```bash
 cd evmd
-go test -tags=test ./cmd/infinited/... ./networks/... ./upgrades/...
+go test -tags=test ./cmd/infinited/... ./networks/... ./upgrades/... ./tests/communitypool/...
 ```
 
 Upstream's library, in the root module:

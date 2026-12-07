@@ -65,6 +65,8 @@ func (app EVMD) networkUpgradeHandler(u upgrades.Upgrade) upgradetypes.UpgradeHa
 			AccountKeeper: app.AccountKeeper,
 			BankKeeper:    app.BankKeeper,
 			StakingKeeper: app.StakingKeeper,
+
+			ProtocolPoolKeeper: app.ProtocolPoolKeeper,
 		}
 		for _, migrate := range u.PostMigrations {
 			if err := migrate(sdkCtx, keepers); err != nil {

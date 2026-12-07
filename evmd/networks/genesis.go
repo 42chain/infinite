@@ -18,6 +18,7 @@ import (
 	govtypes "github.com/cosmos/cosmos-sdk/x/gov/types"
 	govv1 "github.com/cosmos/cosmos-sdk/x/gov/types/v1"
 	minttypes "github.com/cosmos/cosmos-sdk/x/mint/types"
+	protocolpooltypes "github.com/cosmos/cosmos-sdk/x/protocolpool/types"
 	slashingtypes "github.com/cosmos/cosmos-sdk/x/slashing/types"
 	stakingtypes "github.com/cosmos/cosmos-sdk/x/staking/types"
 )
@@ -56,6 +57,11 @@ func (p Profile) ApplyToAppState(cdc codec.JSONCodec, appState map[string]json.R
 
 	var distrGen distrtypes.GenesisState
 	if err := update(cdc, appState, distrtypes.ModuleName, &distrGen, func() { distrGen.Params = g.Distribution }); err != nil {
+		return err
+	}
+
+	var protocolPoolGen protocolpooltypes.GenesisState
+	if err := update(cdc, appState, protocolpooltypes.ModuleName, &protocolPoolGen, func() { protocolPoolGen.Params = g.ProtocolPool }); err != nil {
 		return err
 	}
 

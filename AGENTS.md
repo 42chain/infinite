@@ -52,6 +52,9 @@ Upstream's top-level directories:
   (`v<cosmos/evm version>-<N>`, e.g. `v0_7_5_1`), registered in
   `evmd/network_upgrades.go`. `evmd/upgrades/upgradetest/` checks an upgrade
   against a real network state.
+- `evmd/app.go`: upstream's application, with this chain's wiring added
+  (`x/protocolpool` holds the community pool).
+- `evmd/tests/communitypool/`: tests of the community pool.
 - `scripts/devnet/`: a local devnet node for development (`start-node.sh`).
 - `scripts/upgradetest/`: network upgrade tests on a local devnet and on the
   live networks' state.
@@ -82,7 +85,7 @@ All Go tests use the `test` build tag (`-tags=test`). Tests under `evmd/` run
 from that directory, because it is a separate module:
 
 ```bash
-cd evmd && go test -tags=test ./cmd/infinited/... ./networks/... ./upgrades/...
+cd evmd && go test -tags=test ./cmd/infinited/... ./networks/... ./upgrades/... ./tests/communitypool/...
 ```
 
 Lint, format, protobuf and mocks use upstream's targets: `make lint`,

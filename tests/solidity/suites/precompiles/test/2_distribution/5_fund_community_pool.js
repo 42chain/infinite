@@ -1,10 +1,16 @@
 const { expect } = require('chai');
 const hre = require('hardhat');
-const { findEvent, waitWithTimeout, RETRY_DELAY_FUNC} = require('../common');
+const { findEvent } = require('../common');
 
-describe('Distribution – fund community pool', function () {
+// The community pool of this application is held by x/protocolpool. With an
+// external community pool, x/distribution disables its community pool message
+// and query, so the distribution precompile's fundCommunityPool and
+// communityPool revert. This test checks that they revert and move no funds.
+describe('Distribution – community pool held by x/protocolpool', function () {
     const DIST_ADDRESS = '0x0000000000000000000000000000000000000801';
     const GAS_LIMIT = 1_000_000;
+    const QUERY_REASON = 'external community pool is enabled - use the CommunityPool query';
+    const FUND_REASON = 'external community pool is enabled - use the FundCommunityPool method';
 
     let distribution, signer;
 
@@ -13,46 +19,54 @@ describe('Distribution – fund community pool', function () {
         distribution = await hre.ethers.getContractAt('DistributionI', DIST_ADDRESS);
     });
 
-    it('funds the community pool and emits FundCommunityPool event', async function () {
+    async function expectRevert(promise, reason) {
+        let error;
+        try {
+            await promise;
+        } catch (e) {
+            error = e;
+        }
+        expect(error, `must revert with "${reason}"`).to.exist;
+        expect(String(error.message)).to.include(reason);
+    }
+
+    it('communityPool reverts', async function () {
+        await expectRevert(distribution.communityPool(), QUERY_REASON);
+    });
+
+    it('fundCommunityPool reverts and moves no funds', async function () {
         const coin = { denom: 'atest', amount: hre.ethers.parseEther('0.01') };
 
-        const beforePool = await distribution.communityPool();
-        
-        // Check user balance before funding
+        await expectRevert(
+            distribution.fundCommunityPool.staticCall(signer.address, [coin], { gasLimit: GAS_LIMIT }),
+            FUND_REASON
+        );
+
         const balanceBefore = await hre.ethers.provider.getBalance(signer.address);
-        console.log('User balance before funding:', balanceBefore.toString());
+        let tx;
+        try {
+            tx = await distribution
+                .connect(signer)
+                .fundCommunityPool(signer.address, [coin], { gasLimit: GAS_LIMIT });
+        } catch (e) {
+            // Rejected before inclusion: nothing was charged.
+            expect(String(e.message)).to.include(FUND_REASON);
+            expect(await hre.ethers.provider.getBalance(signer.address)).to.equal(balanceBefore);
+            return;
+        }
 
-        const tx = await distribution
-            .connect(signer)
-            .fundCommunityPool(signer.address, [coin], { gasLimit: GAS_LIMIT });
-        const receipt = await waitWithTimeout(tx, 20000, RETRY_DELAY_FUNC);
-        console.log('FundCommunityPool tx hash:', receipt.hash);
+        let receipt;
+        try {
+            receipt = await tx.wait();
+        } catch (e) {
+            receipt = e.receipt; // ethers rejects the wait of a reverted transaction
+        }
+        expect(receipt, 'the transaction must be included').to.exist;
+        expect(receipt.status).to.equal(0, 'the transaction must revert');
+        expect(findEvent(receipt.logs, distribution.interface, 'FundCommunityPool')).to.not.exist;
 
-        // Check user balance after funding
         const balanceAfter = await hre.ethers.provider.getBalance(signer.address);
-        console.log('User balance after funding:', balanceAfter.toString());
-
-        const evt = findEvent(receipt.logs, distribution.interface, 'FundCommunityPool');
-        expect(evt, 'FundCommunityPool event must be emitted').to.exist;
-        expect(evt.args.depositor).to.equal(signer.address);
-        expect(evt.args.denom).to.equal(coin.denom);
-        expect(evt.args.amount.toString()).to.equal(coin.amount.toString());
-
-        // Validate user balance decreased by funding amount plus gas costs
-        const gasUsed = receipt.gasUsed * receipt.gasPrice;
-        const expectedBalance = balanceBefore - BigInt(coin.amount.toString()) - gasUsed;
-        expect(balanceAfter).to.equal(expectedBalance, 'User balance should decrease by funding amount plus gas costs');
-        console.log('finished balance checks');
-
-        const afterPool = await distribution.communityPool();
-        const beforeAmt = beforePool.find(c => c.denom === coin.denom);
-        const afterAmt = afterPool.find(c => c.denom === coin.denom);
-        console.log('Community pool before funding:', beforeAmt.amount);
-        console.log('Community pool after funding:', afterAmt.amount);
-        const start = beforeAmt ? BigInt(beforeAmt.amount.toString()) : 0n;
-        const end = afterAmt ? BigInt(afterAmt.amount.toString()) : 0n;
-        // Community pool is continuously increasing by collecting fee, so end should be greater than or equal to start + funded amount
-        expect(end).to.gte(start + coin.amount, 'Community pool should increase by funded amount');
+        const fee = receipt.gasUsed * receipt.gasPrice;
+        expect(balanceAfter).to.equal(balanceBefore - fee, 'only the fee is charged');
     });
 });
-
