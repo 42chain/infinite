@@ -19,6 +19,10 @@
   unused hyperlane, warp and infinitebank modules.
 - `make build-infinited`, `make install-infinited` and `make start-devnet-node`
   build, install and run a local devnet node.
+- The genesis vesting allocation of each network's multisig, 100,000,000
+  tokens, is permanently locked: it can never be transferred, while the
+  account can still delegate, undelegate and vote. Funds above it, such as
+  staking rewards, stay spendable.
 
 ## v0.7.5
 

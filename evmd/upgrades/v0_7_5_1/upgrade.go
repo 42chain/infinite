@@ -11,7 +11,9 @@ import (
 // Name is the upgrade plan name.
 const Name = "v0.7.5-1"
 
-// Upgrade removes the hyperlane, warp and infinitebank modules of v0.3.x.
+// Upgrade removes the hyperlane, warp and infinitebank modules of v0.3.x, and
+// permanently locks the genesis vesting allocation of each network's multisig
+// (genesis_vesting_lock.go).
 //
 // None of the removed modules was used on mainnet or testnet: no balances in
 // their module accounts, no Hyperlane mailbox on mainnet, and no governance
@@ -25,5 +27,8 @@ var Upgrade = upgrades.Upgrade{
 		"hyperlane",    // Hyperlane core (github.com/bcp-innovations/hyperlane-cosmos)
 		"warp",         // Hyperlane warp
 		"infinitebank", // MsgSetDenomMetadata extension
+	},
+	PostMigrations: []upgrades.Migration{
+		lockGenesisVestingAllocation,
 	},
 }
