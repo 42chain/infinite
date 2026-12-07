@@ -56,8 +56,12 @@ Upstream's top-level directories:
   (`x/protocolpool` holds the community pool).
 - `evmd/tests/communitypool/`: tests of the community pool.
 - `scripts/devnet/`: a local devnet node for development (`start-node.sh`).
+- `scripts/ci/`: the integrity checks, run the same way locally and in
+  GitHub Actions (`scripts/ci/README.md`).
 - `scripts/upgradetest/`: network upgrade tests on a local devnet and on the
   live networks' state.
+- `.github/workflows/infinite-*.yml`: this chain's workflows. Upstream's
+  workflow files stay unchanged.
 
 ## Toolchain
 
@@ -68,7 +72,7 @@ Upstream's top-level directories:
 - Docker for protobuf generation, localnet and the JSON-RPC compatibility test.
 - Foundry (`forge`), Node.js and yarn for the system, Solidity and
   compatibility tests.
-- Python 3 for the upgrade tests.
+- Python 3 with PyYAML for the upgrade tests.
 
 ## Common Commands
 
@@ -79,6 +83,11 @@ make build-infinited        # infinited, into ./build/infinited
 make install-infinited      # infinited, into $GOPATH/bin
 make build                  # upstream's evmd, into ./build/evmd
 make start-devnet-node      # a local devnet node, JSON-RPC on 127.0.0.1:8545
+
+scripts/ci/run.sh doctor    # tools of this machine and the checks it can run
+scripts/ci/run.sh list      # checks and groups
+scripts/ci/run.sh quick     # build, lint, this chain's tests
+scripts/ci/run.sh <check>   # e.g. test-infinite, test-evmd, upgrade-system
 ```
 
 All Go tests use the `test` build tag (`-tags=test`). Tests under `evmd/` run

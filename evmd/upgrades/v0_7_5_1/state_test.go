@@ -34,10 +34,12 @@ func TestNetworkUpgradeOnState(t *testing.T) {
 var removedModules = upgradetest.Check{
 	Name: "removed modules",
 	Before: func(t *testing.T, f *upgradetest.Fork) func(*testing.T, *upgradetest.Fork) {
+		t.Helper()
 		stores, err := f.Stores()
 		require.NoError(t, err)
 		require.Subset(t, stores, []string{"hyperlane", "warp"}, "the network still has the Hyperlane stores")
 		return func(t *testing.T, f *upgradetest.Fork) {
+			t.Helper()
 			stores, err := f.Stores()
 			require.NoError(t, err)
 			require.False(t, slices.Contains(stores, "hyperlane") || slices.Contains(stores, "warp"))
@@ -49,6 +51,7 @@ var everyModuleAtItsConsensusVersion = upgradetest.Check{
 	Name: "every module at its consensus version",
 	Before: func(*testing.T, *upgradetest.Fork) func(*testing.T, *upgradetest.Fork) {
 		return func(t *testing.T, f *upgradetest.Fork) {
+			t.Helper()
 			vm, err := f.VersionMap()
 			require.NoError(t, err)
 			for name, m := range f.App.ModuleManager.Modules {
@@ -63,6 +66,7 @@ var everyModuleAtItsConsensusVersion = upgradetest.Check{
 var genesisVestingAllocationLocked = upgradetest.Check{
 	Name: "genesis vesting allocation locked",
 	Before: func(t *testing.T, f *upgradetest.Fork) func(*testing.T, *upgradetest.Fork) {
+		t.Helper()
 		multisigs := map[string]struct{ address, denom string }{
 			"infinite_421018-1":    {"infinite10fhk6nsvuw4mhfdtv6zux754n8mz2z39ynqqf7", "drop"},
 			"infinite_421018001-1": {"infinite1tg5y0a2pyks7negsd7erc5enywf80ycu8vekw5", "tdrop"},
@@ -81,6 +85,7 @@ var genesisVestingAllocationLocked = upgradetest.Check{
 		t.Logf("%s: %T, balance %s, spendable %s", m.address, account, before, f.App.BankKeeper.SpendableCoins(ctx, addr))
 
 		return func(t *testing.T, f *upgradetest.Fork) {
+			t.Helper()
 			ctx := f.Context()
 			locked, ok := f.App.AccountKeeper.GetAccount(ctx, addr).(*vestingtypes.PermanentLockedAccount)
 			require.True(t, ok, "the multisig is a PermanentLockedAccount")
@@ -104,6 +109,7 @@ var genesisVestingAllocationLocked = upgradetest.Check{
 var communityPoolInProtocolPool = upgradetest.Check{
 	Name: "community pool moved to x/protocolpool",
 	Before: func(t *testing.T, f *upgradetest.Fork) func(*testing.T, *upgradetest.Fork) {
+		t.Helper()
 		denoms := map[string]string{"infinite_421018-1": "drop", "infinite_421018001-1": "tdrop"}
 		denom, ok := denoms[f.ChainID]
 		if !ok {
@@ -119,6 +125,7 @@ var communityPoolInProtocolPool = upgradetest.Check{
 		t.Logf("x/distribution community pool before: %s", feePool.CommunityPool)
 
 		return func(t *testing.T, f *upgradetest.Fork) {
+			t.Helper()
 			ctx := f.Context()
 			params, err := f.App.ProtocolPoolKeeper.Params.Get(ctx)
 			require.NoError(t, err)

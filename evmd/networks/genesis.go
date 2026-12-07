@@ -9,6 +9,7 @@ import (
 	erc20types "github.com/cosmos/evm/x/erc20/types"
 	feemarkettypes "github.com/cosmos/evm/x/feemarket/types"
 	evmtypes "github.com/cosmos/evm/x/vm/types"
+	"github.com/cosmos/gogoproto/proto"
 
 	"github.com/cosmos/cosmos-sdk/codec"
 	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
@@ -92,7 +93,7 @@ func (p Profile) ApplyToAppState(cdc codec.JSONCodec, appState map[string]json.R
 	}
 
 	var erc20Gen erc20types.GenesisState
-	if err := update(cdc, appState, erc20types.ModuleName, &erc20Gen, func() {
+	return update(cdc, appState, erc20types.ModuleName, &erc20Gen, func() {
 		erc20Gen.Params = g.ERC20
 		erc20Gen.TokenPairs = nil
 		erc20Gen.NativePrecompiles = nil
@@ -105,11 +106,7 @@ func (p Profile) ApplyToAppState(cdc codec.JSONCodec, appState map[string]json.R
 			}}
 			erc20Gen.NativePrecompiles = []string{NativeTokenERC20Address}
 		}
-	}); err != nil {
-		return err
-	}
-
-	return nil
+	})
 }
 
 // ApplyToConsensus writes the profile's consensus parameters, keeping any field
@@ -158,7 +155,7 @@ func (p Profile) ApplyToGenesisFile(cdc codec.JSONCodec, genFile string) error {
 
 // update unmarshals a module's genesis, applies fn and marshals it back. The module
 // must be present in the app state.
-func update(cdc codec.JSONCodec, appState map[string]json.RawMessage, module string, state codec.ProtoMarshaler, fn func()) error {
+func update(cdc codec.JSONCodec, appState map[string]json.RawMessage, module string, state proto.Message, fn func()) error {
 	raw, ok := appState[module]
 	if !ok {
 		return fmt.Errorf("genesis app state has no %q module", module)

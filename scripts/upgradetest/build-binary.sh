@@ -5,7 +5,11 @@
 #
 # Usage: scripts/upgradetest/build-binary.sh <tag> <out-dir>
 #
-# Environment: UPGRADE_FROM_BINARY, when set, is printed instead of building.
+# A tag missing from the local repository is fetched from the public repository.
+#
+# Environment: UPGRADE_FROM_BINARY, when set, is printed instead of building;
+# RELEASES_REPO, the repository to fetch tags from (default
+# https://github.com/42chain/infinite.git).
 set -euo pipefail
 
 TAG=${1:?release tag}
@@ -22,6 +26,14 @@ BIN=$(cd "$OUT" && pwd)/infinited-$TAG
 if [[ -x "$BIN" ]]; then
 	echo "$BIN"
 	exit 0
+fi
+
+if ! git -C "$ROOT" rev-parse -q --verify "refs/tags/$TAG^{commit}" >/dev/null; then
+	REPO=${RELEASES_REPO:-https://github.com/42chain/infinite.git}
+	echo "build-binary: fetching $TAG from $REPO" >&2
+	DEPTH=()
+	[[ "$(git -C "$ROOT" rev-parse --is-shallow-repository)" == true ]] && DEPTH=(--depth=1)
+	git -C "$ROOT" fetch --no-tags ${DEPTH[@]+"${DEPTH[@]}"} "$REPO" "refs/tags/$TAG:refs/tags/$TAG" >&2
 fi
 
 WORKTREE=$(mktemp -d)

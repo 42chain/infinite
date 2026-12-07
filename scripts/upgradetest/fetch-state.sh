@@ -10,13 +10,16 @@
 #             and state.json (network, chain ID, height, binary), written only
 #             when the state is complete
 #
+# The network's parameters, genesis, RPC servers and peers come from the network
+# registry (scripts/ci/registry.py; NETWORK_REGISTRY selects a local checkout).
+#
 # Environment:
-#   UPGRADE_FROM         release tag the network runs (required unless
-#                        UPGRADE_FROM_BINARY is set). The binary is built from
-#                        that tag by build-binary.sh.
+#   UPGRADE_FROM         release tag the network runs; defaults to the one the
+#                        registry records. The binary is built from that tag by
+#                        build-binary.sh.
 #   UPGRADE_FROM_BINARY  use this binary instead of building one.
 #   EXTRA_RPCS           comma-separated CometBFT RPC URLs added to the
-#                        published ones (state sync needs at least two).
+#                        registry's ones (state sync needs at least two).
 #   SYNC_TIMEOUT         seconds to wait for state sync (default 1200).
 #   SNAPSHOT_DISCOVERY_TIMEOUT
 #                        seconds to wait for a peer to offer a snapshot
@@ -34,7 +37,6 @@ SYNC_TIMEOUT=${SYNC_TIMEOUT:-1200}
 SNAPSHOT_DISCOVERY_TIMEOUT=${SNAPSHOT_DISCOVERY_TIMEOUT:-180}
 TRUST_DEPTH=${TRUST_DEPTH:-20000}
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-ASSETS=https://assets.infinitedrive.xyz/$NETWORK
 
 mkdir -p "$OUT/bin"
 OUT=$(cd "$OUT" && pwd)
@@ -44,13 +46,12 @@ RPC_PORT=36657
 
 log() { echo "fetch-state: $*" >&2; }
 
-# Network parameters, from the published network data.
-NETWORK_DATA=$(curl -fsSL "$ASSETS/network-data.json")
-field() { python3 -c "import json,sys; d=json.load(sys.stdin); print($1)" <<<"$NETWORK_DATA"; }
-CHAIN_ID=$(field "d['chain_id']")
-EVM_CHAIN_ID=$(field "d['evm_chain_id']")
-DENOM=$(field "d['native_currency']['base']")
-RPCS=$(field "','.join(e['url'] for e in d['endpoints']['comet-rpc'])")
+# Network parameters, from the network registry.
+registry() { python3 "$ROOT/scripts/ci/registry.py" "$@"; }
+CHAIN_ID=$(registry chain-id "$NETWORK")
+EVM_CHAIN_ID=$(registry evm-chain-id "$NETWORK")
+DENOM=$(registry denom "$NETWORK")
+RPCS=$(registry rpcs "$NETWORK")
 [[ -z "${EXTRA_RPCS:-}" ]] || RPCS="$RPCS,$EXTRA_RPCS"
 RPC1=${RPCS%%,*}
 # The light client of state sync requires two RPC servers; a network that
@@ -60,7 +61,7 @@ log "$NETWORK: chain $CHAIN_ID, EVM chain $EVM_CHAIN_ID, RPC $RPC1"
 
 # The binary the network runs.
 if [[ -z "${UPGRADE_FROM_BINARY:-}" ]]; then
-	: "${UPGRADE_FROM:?set UPGRADE_FROM to the release tag the network runs, or UPGRADE_FROM_BINARY}"
+	UPGRADE_FROM=${UPGRADE_FROM:-$(registry release "$NETWORK")}
 fi
 BIN=$("$ROOT/scripts/upgradetest/build-binary.sh" "${UPGRADE_FROM:-binary}" "$OUT/bin")
 log "binary: $BIN"
@@ -69,7 +70,7 @@ log "binary: $BIN"
 # the state is complete; a home without it is never reused.
 rm -rf "$HOME_DIR" "$OUT/state.json"
 "$BIN" init upgradetest --chain-id "$CHAIN_ID" --home "$HOME_DIR" >/dev/null 2>&1
-curl -fsSL "$ASSETS/genesis.json" -o "$HOME_DIR/config/genesis.json"
+registry genesis "$NETWORK" "$HOME_DIR/config/genesis.json"
 
 LATEST=$(curl -fsSL "$RPC1/block" | python3 -c "import json,sys; print(json.load(sys.stdin)['result']['block']['header']['height'])")
 # State sync verifies the snapshot a peer offers forward from the trusted
@@ -79,10 +80,10 @@ LATEST=$(curl -fsSL "$RPC1/block" | python3 -c "import json,sys; print(json.load
 # trust height is TRUST_DEPTH blocks back, more than a snapshot interval.
 TRUST_HEIGHT=$((LATEST > TRUST_DEPTH ? LATEST - TRUST_DEPTH : 1))
 TRUST_HASH=$(curl -fsSL "$RPC1/block?height=$TRUST_HEIGHT" | python3 -c "import json,sys; print(json.load(sys.stdin)['result']['block_id']['hash'])")
-# Peers: the published P2P endpoints first, then the peers of every RPC node.
+# Peers: the registry's first, then the peers of every RPC node.
 # A peer's announced address is used when it is routable; otherwise its IP with
 # the announced port, which may be wrong when a node listens elsewhere.
-PUBLISHED_PEERS=$(field "','.join(e['url'] for e in d['endpoints']['p2p'])")
+PUBLISHED_PEERS=$(registry peers "$NETWORK")
 RPC_PEERS=$(for rpc in ${RPCS//,/ }; do curl -fsSL -m 20 "$rpc/net_info" | tr -d '\n' || true; echo; done | python3 -c '
 import json, sys
 peers = []

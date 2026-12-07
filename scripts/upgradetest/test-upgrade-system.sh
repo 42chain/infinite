@@ -9,8 +9,10 @@
 #
 #   upgrade   network upgrade to apply; defaults to the latest one
 #
-# Environment: UPGRADE_FROM or UPGRADE_FROM_BINARY (see build-binary.sh),
-# UPGRADETEST_WORK_DIR (default: build/upgradetest/system).
+# Environment: UPGRADE_FROM, the release tag the devnet starts from (default:
+# the release the main network runs, from the network registry), or
+# UPGRADE_FROM_BINARY (see build-binary.sh); UPGRADETEST_WORK_DIR (default:
+# build/upgradetest/system).
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -21,8 +23,9 @@ SYSTEMTESTS=$ROOT/tests/systemtests
 CHAIN_ID=infinite_421018999-1
 EVM_CHAIN_ID=421018999
 
-if [[ -z "${UPGRADE_FROM_BINARY:-}" ]]; then
-	: "${UPGRADE_FROM:?set UPGRADE_FROM to the release tag the network runs, or UPGRADE_FROM_BINARY}"
+if [[ -z "${UPGRADE_FROM_BINARY:-}" && -z "${UPGRADE_FROM:-}" ]]; then
+	MAIN_NETWORK=$(python3 "$ROOT/scripts/ci/registry.py" networks | head -n 1)
+	UPGRADE_FROM=$(python3 "$ROOT/scripts/ci/registry.py" release "$MAIN_NETWORK")
 fi
 FROM_BINARY=$("$ROOT/scripts/upgradetest/build-binary.sh" "${UPGRADE_FROM:-binary}" "$WORK/bin")
 

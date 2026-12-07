@@ -1,0 +1,53 @@
+name: Infinite upgrade on live state
+# Applies the network upgrade of the current code to the current state of the
+# live networks, restored by state sync (scripts/ci/checks/upgrade-state.sh).
+# It needs internet access to the networks' nodes and runs on version tags and
+# by hand on any branch (gh workflow run infinite-upgrade-state.yml --ref <branch>
+# -f network=testnet). It runs on the runner named by the repository variable
+# INFINITE_HEAVY_RUNNER, and is skipped where it is not set.
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      network:
+        description: Network whose state is used
+        type: choice
+        options: [all, mainnet, testnet]
+        default: all
+
+permissions:
+  contents: read
+
+jobs:
+  upgrade-state:
+    name: upgrade-state-${{ matrix.network }}
+    if: ${{ vars.INFINITE_HEAVY_RUNNER != '' }}
+    runs-on: ${{ vars.INFINITE_HEAVY_RUNNER }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        network: ${{ fromJSON(inputs.network == 'mainnet' && '["mainnet"]' || inputs.network == 'testnet' && '["testnet"]' || '["mainnet", "testnet"]') }}
+    env:
+      NETWORK_REGISTRY: ${{ vars.NETWORK_REGISTRY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: evmd/go.mod
+          cache-dependency-path: "**/go.sum"
+      # The runner's system python3 with PyYAML (python3-yaml) runs the upgrade
+      # tests: setup-python has no builds for every distribution.
+      - name: upgrade-state-${{ matrix.network }}
+        run: scripts/ci/run.sh upgrade-state-${{ matrix.network }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: logs-upgrade-state-${{ matrix.network }}
+          path: |
+            build/ci/logs/
+            build/upgradetest/${{ matrix.network }}/node.log

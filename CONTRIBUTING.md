@@ -34,8 +34,9 @@ known places, listed in [AGENTS.md](AGENTS.md#this-chains-code).
   format for the pull request title and the commit messages (`feat:`, `fix:`,
   `test:`, `ci:`, `docs:`, `chore:`).
 - Explain what changes and why, and how to review it.
-- Run the tests of what you changed before submitting.
-  [BUILDING.md](BUILDING.md) explains how to build and test.
+- Run the checks before submitting: `scripts/ci/run.sh quick`, and the checks
+  of what you changed. [BUILDING.md](BUILDING.md) explains how to build and
+  test, and [scripts/ci/README.md](scripts/ci/README.md) lists every check.
 - [Signing your commits](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits)
   is recommended.
 

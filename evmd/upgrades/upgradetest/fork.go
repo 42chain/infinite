@@ -187,6 +187,7 @@ func (f *Fork) Height() int64 { return f.height }
 // Context returns a context on the committed state at the last height. Writes
 // through it are committed with the next block.
 func (f *Fork) Context() sdk.Context {
+	//nolint:staticcheck // the committed state itself, which NewContext and NewNextBlockContext do not give
 	return f.App.NewUncachedContext(false, cmtproto.Header{ChainID: f.ChainID, Height: f.height, Time: f.time})
 }
 

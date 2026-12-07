@@ -34,7 +34,9 @@ services:
 
   geth:
     container_name: geth-compat-test
-    image: "ethereum/client-go:latest"
+    # The go-ethereum version of the simulator (simulator/go.mod). Later releases
+    # reject --allow-insecure-unlock.
+    image: "ethereum/client-go:v1.17.0"
     privileged: true
     ports:
       - "8547:8545"

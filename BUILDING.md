@@ -63,3 +63,16 @@ Upstream's library, in the root module:
 ```bash
 make test-unit
 ```
+
+## Integrity checks
+
+All the checks of the repository, the same ones its CI runs, are one command
+each. They need more tools (make, Docker, Foundry, Node.js, Python); `doctor`
+lists what this machine has and which checks it can run:
+
+```bash
+scripts/ci/run.sh doctor   # tools of this machine and the checks it can run
+scripts/ci/run.sh quick    # build, lint and this chain's tests
+```
+
+See [scripts/ci/README.md](scripts/ci/README.md) for every check.

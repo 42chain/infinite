@@ -1,0 +1,135 @@
+name: Infinite release
+
+# On a version tag (v<version>-<N>, e.g. v0.7.5-1): builds infinited for Linux
+# with make build-infinited, natively on x86_64 and ARM64, checks that each
+# binary reports the tag's version, and creates a draft release with the
+# archives, their checksums and the tag's section of CHANGELOG.md. A maintainer
+# reviews the draft and publishes it.
+#
+# The archives keep the names and layout of earlier releases
+# (infinite_Linux_<arch>.tar.gz with infinited at the root, and checksums.txt),
+# which operators' scripts and Cosmovisor configurations download. A tag with
+# -rc, -alpha or -beta after the release number creates a prerelease.
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+jobs:
+  build:
+    name: build ${{ matrix.arch }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          # Ubuntu 22.04: binaries linked against its glibc also run on later
+          # distributions.
+          - arch: x86_64
+            runner: ubuntu-22.04
+            goarch: amd64
+          - arch: ARM64
+            runner: ubuntu-22.04-arm
+            goarch: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # make build-infinited takes the version from git describe.
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: evmd/go.mod
+          cache: false
+      - name: Build
+        run: make build-infinited
+      - name: Check the version and architecture
+        run: |
+          set -euo pipefail
+          version=$(build/infinited version)
+          if [[ "v$version" != "$GITHUB_REF_NAME" ]]; then
+            echo "::error::infinited reports version $version, not ${GITHUB_REF_NAME#v}"
+            exit 1
+          fi
+          build/infinited version --long | grep -q "linux/${{ matrix.goarch }}$" || {
+            echo "::error::infinited is not built for linux/${{ matrix.goarch }}"
+            exit 1
+          }
+          build/infinited version --long
+      - name: Package
+        run: |
+          set -euo pipefail
+          mkdir -p dist/pkg
+          cp build/infinited README.md LICENSE NOTICE CHANGELOG.md dist/pkg/
+          tar -czf "dist/infinite_Linux_${{ matrix.arch }}.tar.gz" -C dist/pkg .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: infinite_Linux_${{ matrix.arch }}
+          path: dist/infinite_Linux_${{ matrix.arch }}.tar.gz
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum infinite_Linux_*.tar.gz > checksums.txt && cat checksums.txt
+      - name: Release notes from CHANGELOG.md
+        run: |
+          set -euo pipefail
+          tag=$GITHUB_REF_NAME
+          release=${tag#v}
+          prerelease=false
+          if [[ $release =~ ^(.+)-(rc|alpha|beta)([.-].*)?$ ]]; then
+            release=${BASH_REMATCH[1]}
+            prerelease=true
+          fi
+          # The section of the release: from its heading to the next one.
+          awk -v v="$release" '
+            $0 ~ "^## v" v "( |$)" { found = 1; heading = $0; next }
+            found && /^## / { exit }
+            found { print }
+            END { if (!found) exit 1 }
+          ' CHANGELOG.md > notes.md || {
+            echo "::error::CHANGELOG.md has no section for v$release"
+            exit 1
+          }
+          heading=$(grep -m1 -E "^## v$release( |$)" CHANGELOG.md)
+          if [[ $prerelease == false && $heading == *"(unreleased)"* ]]; then
+            echo "::error::CHANGELOG.md still marks v$release as unreleased: date its heading before tagging"
+            exit 1
+          fi
+          echo "PRERELEASE=$prerelease" >> "$GITHUB_ENV"
+          cat notes.md
+      # Provenance that ties each archive to this repository, tag and workflow
+      # (gh attestation verify). GitHub offers it to public repositories.
+      - uses: actions/attest-build-provenance@v2
+        if: ${{ !github.event.repository.private }}
+        with:
+          subject-path: dist/infinite_Linux_*.tar.gz
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          flags=(--draft --verify-tag --title "Infinite Drive $GITHUB_REF_NAME" --notes-file notes.md)
+          [[ $PRERELEASE == true ]] && flags+=(--prerelease)
+          gh release create "$GITHUB_REF_NAME" "${flags[@]}" dist/infinite_Linux_*.tar.gz dist/checksums.txt

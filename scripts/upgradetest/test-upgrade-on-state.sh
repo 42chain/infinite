@@ -9,7 +9,8 @@
 #   network   mainnet or testnet
 #   upgrade   network upgrade to apply; defaults to the latest one
 #
-# Environment: UPGRADE_FROM or UPGRADE_FROM_BINARY (see fetch-state.sh), and
+# Environment: UPGRADE_FROM (default: from the network registry) or
+# UPGRADE_FROM_BINARY (see fetch-state.sh), and
 # UPGRADETEST_WORK_DIR (default: build/upgradetest/<network>). An existing state
 # in the work directory is reused unless REFRESH_STATE=1.
 set -euo pipefail

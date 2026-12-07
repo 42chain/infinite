@@ -1,0 +1,157 @@
+name: Infinite CI
+# Integrity checks of the repository. Every job runs one check with
+# scripts/ci/run.sh, the same command used locally (scripts/ci/README.md).
+#
+# What runs:
+# - pull requests and pushes to main: the quick checks.
+# - pushes to release/**: the quick and the heavy checks.
+# - by hand, on any branch: the checks or groups named in "checks" (default:
+#   the group ci), e.g. gh workflow run infinite-ci.yml --ref <branch> -f checks=upgrade-system
+#
+# Where:
+# - quick checks run on GitHub-hosted runners.
+# - heavy checks run on the runner named by the repository variable
+#   INFINITE_HEAVY_RUNNER, and are skipped where it is not set. Any of them can
+#   be run locally with scripts/ci/run.sh (scripts/ci/README.md).
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - release/**
+  workflow_dispatch:
+    inputs:
+      checks:
+        description: Checks or groups to run, separated by spaces (scripts/ci/run.sh list). Empty runs the group ci
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: infinite-ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    name: plan
+    runs-on: ubuntu-latest
+    outputs:
+      quick: ${{ steps.plan.outputs.quick }}
+      heavy: ${{ steps.plan.outputs.heavy }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          CHECKS: ${{ inputs.checks }}
+          HEAVY_RUNNER: ${{ vars.INFINITE_HEAVY_RUNNER }}
+        run: |
+          case $EVENT in
+          workflow_dispatch) names=${CHECKS:-ci} ;;
+          push) [[ $REF == refs/heads/release/* ]] && names=ci || names=quick ;;
+          *) names=quick ;;
+          esac
+          # shellcheck disable=SC2086
+          selected=$(scripts/ci/run.sh expand $names)
+          quick=() heavy=()
+          for check in $selected; do
+            case $check in
+            build | lint | test-infinite) quick+=("$check") ;;
+            upgrade-state-*)
+              echo "::error::$check runs in the workflow Infinite upgrade on live state"
+              exit 1
+              ;;
+            *) heavy+=("$check") ;;
+            esac
+          done
+          json() { if (($#)); then printf '%s\n' "$@" | jq -R . | jq -sc .; else echo '[]'; fi; }
+          echo "quick=$(json "${quick[@]}")" >>"$GITHUB_OUTPUT"
+          echo "heavy=$(json "${heavy[@]}")" >>"$GITHUB_OUTPUT"
+          echo "quick: ${quick[*]:-none}; heavy: ${heavy[*]:-none}"
+          if ((${#heavy[@]})) && [[ -z $HEAVY_RUNNER ]]; then
+            echo "::notice::Heavy checks skipped (${heavy[*]}): INFINITE_HEAVY_RUNNER is not set. Run them locally with scripts/ci/run.sh"
+          fi
+
+  quick:
+    name: ${{ matrix.check }}
+    needs: plan
+    if: ${{ needs.plan.outputs.quick != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        check: ${{ fromJSON(needs.plan.outputs.quick) }}
+    steps:
+      - uses: actions/checkout@v4
+      # GitHub-hosted runners have little free disk, and lint type-checks both
+      # modules and all their dependencies. Tools the checks do not use are
+      # removed. Never on a self-hosted runner, whose disk persists.
+      - name: Free disk space
+        if: runner.environment == 'github-hosted' && matrix.check == 'lint'
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: evmd/go.mod
+          cache-dependency-path: "**/go.sum"
+      - name: ${{ matrix.check }}
+        run: scripts/ci/run.sh ${{ matrix.check }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: logs-${{ matrix.check }}
+          path: build/ci/logs/
+
+  heavy:
+    name: ${{ matrix.check }}
+    needs: [plan, quick]
+    # Waits for the quick checks, and runs when they passed or were not selected.
+    if: >-
+      ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.heavy != '[]'
+      && (needs.quick.result == 'success' || needs.quick.result == 'skipped')
+      && vars.INFINITE_HEAVY_RUNNER != '' }}
+    runs-on: ${{ vars.INFINITE_HEAVY_RUNNER }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        check: ${{ fromJSON(needs.plan.outputs.heavy) }}
+    env:
+      CI_TEST_TIMEOUT: ${{ vars.CI_TEST_TIMEOUT || '15m' }}
+      CI_TEST_PARALLEL: ${{ vars.CI_TEST_PARALLEL }}
+      CI_SYSTEM_WAIT_TIME: ${{ vars.CI_SYSTEM_WAIT_TIME || '20s' }}
+      NETWORK_REGISTRY: ${{ vars.NETWORK_REGISTRY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: evmd/go.mod
+          cache-dependency-path: "**/go.sum"
+      - uses: foundry-rs/foundry-toolchain@v1
+        if: contains(fromJSON('["test-system", "test-compat"]'), matrix.check)
+        with:
+          version: stable
+      - uses: actions/setup-node@v4
+        if: contains(fromJSON('["test-solidity", "test-compat"]'), matrix.check)
+        with:
+          node-version: "20"
+      - name: Install yarn and jq
+        if: contains(fromJSON('["test-solidity", "test-compat"]'), matrix.check)
+        run: |
+          command -v yarn >/dev/null || npm install -g yarn
+          command -v jq >/dev/null || { sudo apt-get update && sudo apt-get install -y jq; }
+      # The runner's system python3 with PyYAML (python3-yaml) runs the upgrade
+      # tests: setup-python has no builds for every distribution.
+      - name: ${{ matrix.check }}
+        run: scripts/ci/run.sh ${{ matrix.check }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: logs-${{ matrix.check }}
+          path: |
+            build/ci/logs/
+            build/upgradetest/system/**/*.log
